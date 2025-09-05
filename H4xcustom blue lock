@@ -1,0 +1,182 @@
+local player = game.Players.LocalPlayer
+
+local function cleanup()
+    for _, buttonName in ipairs({"GlitchDashButton","CodeInjectionButton","H4XVisionButton","SystemCrashButton"}) do
+        local button = player.PlayerGui.InGameUI.Bottom.Abilities:FindFirstChild(buttonName)
+        if button then button:Destroy() end
+    end
+    if player.PlayerGui:FindFirstChild("AbilityTextGui") then
+        player.PlayerGui.AbilityTextGui:Destroy()
+    end
+end
+
+local function initializeAbility()
+    local character = player.Character or player.CharacterAdded:Wait()
+    local humanoid = character:WaitForChild("Humanoid")
+    local root = character:WaitForChild("HumanoidRootPart")
+
+    -- Animations
+    local animDash = Instance.new("Animation")
+    animDash.AnimationId = "rbxassetid://99916870664377"
+    local trackDash = humanoid:LoadAnimation(animDash)
+
+    local animInject = Instance.new("Animation")
+    animInject.AnimationId = "rbxassetid://74760828875758"
+    local trackInject = humanoid:LoadAnimation(animInject)
+
+    local animCrash = Instance.new("Animation")
+    animCrash.AnimationId = "rbxassetid://84377108321213"
+    local trackCrash = humanoid:LoadAnimation(animCrash)
+
+    -- Sounds
+    local dashSound = Instance.new("Sound", root)
+    dashSound.SoundId = "rbxassetid://17704386866"
+
+    local injectSound = Instance.new("Sound", root)
+    injectSound.SoundId = "rbxassetid://5835032207"
+
+    local crashSound = Instance.new("Sound", root)
+    crashSound.SoundId = "rbxassetid://8789851536"
+
+    local visionSound = Instance.new("Sound", root)
+    visionSound.SoundId = "rbxassetid://112558145937517"
+
+    -- Particles (glitch effects)
+    local glitchAura = Instance.new("ParticleEmitter", root)
+    glitchAura.Texture = "rbxassetid://243660364"
+    glitchAura.Color = ColorSequence.new(Color3.fromRGB(0,255,255))
+    glitchAura.Rate = 100
+    glitchAura.Size = NumberSequence.new(2,4)
+    glitchAura.Enabled = false
+
+    local injectAura = Instance.new("ParticleEmitter", root)
+    injectAura.Texture = "rbxassetid://107877955127835"
+    injectAura.Color = ColorSequence.new(Color3.fromRGB(255,0,255))
+    injectAura.Rate = 120
+    injectAura.Size = NumberSequence.new(3,6)
+    injectAura.Enabled = false
+
+    -- Utilities
+    local TweenService = game:GetService("TweenService")
+    local RunService = game:GetService("RunService")
+
+    local line, visionConn
+
+    local function displayAbilityText(text, duration)
+        local gui = Instance.new("ScreenGui")
+        gui.Name = "AbilityTextGui"
+        gui.Parent = player.PlayerGui
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(0.5,0,0.1,0)
+        lbl.Position = UDim2.new(0.25,0,0.05,0)
+        lbl.Text = text
+        lbl.TextScaled = true
+        lbl.BackgroundTransparency = 1
+        lbl.TextColor3 = Color3.fromRGB(0,255,0)
+        lbl.Font = Enum.Font.Code
+        lbl.Parent = gui
+        game:GetService("Debris"):AddItem(gui,duration)
+    end
+
+    -- Abilities
+    local function triggerGlitchDash()
+        dashSound:Play()
+        trackDash:Play()
+        glitchAura.Enabled = true
+        local bv = Instance.new("BodyVelocity", root)
+        bv.Velocity = root.CFrame.LookVector*120
+        bv.MaxForce = Vector3.new(1e6,0,1e6)
+        game.Debris:AddItem(bv,0.3)
+        task.delay(0.5,function() glitchAura.Enabled=false end)
+    end
+
+    local function triggerCodeInjection()
+        injectSound:Play()
+        trackInject:Play()
+        injectAura.Enabled = true
+        local bv = Instance.new("BodyVelocity", root)
+        bv.Velocity = root.CFrame.LookVector*70
+        bv.MaxForce = Vector3.new(1e6,0,1e6)
+        game.Debris:AddItem(bv,0.5)
+        task.delay(0.6,function() injectAura.Enabled=false end)
+    end
+
+    local function triggerH4XVision()
+        if line then line:Destroy() line=nil end
+        if visionConn then visionConn:Disconnect() visionConn=nil end
+        visionSound:Play()
+        displayAbilityText("H4X VISION ACTIVATED",5)
+
+        local fb = workspace:FindFirstChild("Football")
+        if not fb then return end
+
+        line = Instance.new("Part",workspace)
+        line.Anchored=true line.CanCollide=false
+        line.Material=Enum.Material.Neon
+        line.Color=Color3.fromRGB(0,255,0)
+
+        local g = workspace.Gravity
+        visionConn = RunService.Heartbeat:Connect(function()
+            fb = workspace:FindFirstChild("Football")
+            if not fb then return end
+            local p,v,t,d = fb.Position, fb.AssemblyLinearVelocity, 0,nil
+            while t<10 do
+                v += Vector3.new(0,-g*0.1,0)
+                p += v*0.1
+                t+=0.1
+                if p.Y<=0 then d=p break end
+            end
+            if d then
+                local s=(d-fb.Position).Magnitude
+                line.Size=Vector3.new(0.1,0.1,s)
+                line.CFrame=CFrame.new(fb.Position,d)*CFrame.new(0,0,-s/2)
+            end
+        end)
+    end
+
+    local function triggerSystemCrash()
+        crashSound:Play()
+        trackCrash:Play()
+        glitchAura.Enabled = true
+        trackCrash.Stopped:Connect(function()
+            glitchAura.Enabled = false
+            local args={[1]=140}
+            game:GetService("ReplicatedStorage").Packages.Knit.Services.BallService.RE.Shoot:FireServer(unpack(args))
+        end)
+    end
+
+    -- Button maker
+    local function makeButton(name,key,label,order,callback)
+        local clone = player.PlayerGui.InGameUI.Bottom.Abilities["1"]:Clone()
+        clone.Name=name
+        clone.Parent=player.PlayerGui.InGameUI.Bottom.Abilities
+        clone.LayoutOrder=order
+        clone.Keybind.Text=key
+        clone.Timer.Text=label
+        clone.ActualTimer.Text=""
+        clone.Cooldown:Destroy()
+        clone.Activated:Connect(callback)
+    end
+
+    makeButton("GlitchDashButton","Y","Glitch Dash",-4,triggerGlitchDash)
+    makeButton("CodeInjectionButton","N","Code Injection",-3,triggerCodeInjection)
+    makeButton("H4XVisionButton","V","H4X Vision",-2,triggerH4XVision)
+    makeButton("SystemCrashButton","T","System Crash",-1,triggerSystemCrash)
+
+    -- Keybinds
+    game:GetService("UserInputService").InputBegan:Connect(function(input,gp)
+        if gp then return end
+        if input.KeyCode==Enum.KeyCode.Y then triggerGlitchDash() end
+        if input.KeyCode==Enum.KeyCode.N then triggerCodeInjection() end
+        if input.KeyCode==Enum.KeyCode.V then triggerH4XVision() end
+        if input.KeyCode==Enum.KeyCode.T then triggerSystemCrash() end
+    end)
+end
+
+player.CharacterAdded:Connect(function()
+    cleanup()
+    initializeAbility()
+end)
+
+cleanup()
+if player.Character then initializeAbility() end
